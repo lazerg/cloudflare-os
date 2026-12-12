@@ -4,7 +4,7 @@ import {
   type SubserviceTally,
 } from "@gadgets/observability/metrics";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessTokenCache, fetchWithAuthRetry, type AccessTokenRequest } from "../src/auth-retry";
+import { AccessTokenCache, fetchWithAuthRetry, parseRetryAfter, type AccessTokenRequest } from "../src/auth-retry";
 import { GOOGLE_API_SOURCE, summedInto } from "../src/call-metrics";
 import { ChatApi } from "../src/chat-api";
 import { DriveApi } from "../src/drive-api";
@@ -54,6 +54,21 @@ describe("AccessTokenCache", () => {
 
     expect(await account.cache.get()).toBe("widened");
     expect(account.requests).toHaveLength(2);
+  });
+});
+
+describe("parseRetryAfter", () => {
+  it.for([
+    ["30", 30_000],
+    ["Wed, 21 Oct 2026 07:28:30 GMT", 30_000],
+    // Already past.
+    ["Wed, 21 Oct 2026 07:27:00 GMT", 0],
+    ["soon", undefined],
+    ["", undefined],
+    [null, undefined],
+  ] as const)("reads %j as a wait of %s ms", ([header, wait]) => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 9, 21, 7, 28));
+    expect(parseRetryAfter(header)).toBe(wait);
   });
 });
 
